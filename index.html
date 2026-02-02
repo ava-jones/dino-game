@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jumping Dino Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        .game-container {
+            text-align: center;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        #gameCanvas {
+            border: 3px solid #667eea;
+            background: #f0f0f0;
+            display: block;
+            margin: 20px auto;
+            cursor: pointer;
+        }
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin: 10px 0;
+        }
+        .controls {
+            color: #666;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .game-over {
+            color: #e74c3c;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🦖 Jumping Dino</h1>
+        <div class="score">Score: <span id="score">0</span> | High: <span id="highScore">0</span></div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div class="controls">Press SPACE or TAP to jump | Avoid the cacti!</div>
+        <div class="game-over" id="gameOver" style="display:none;">Game Over! Press SPACE to restart</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const highScoreEl = document.getElementById('highScore');
+        const gameOverEl = document.getElementById('gameOver');
+
+        // Game variables
+        let gameRunning = false;
+        let score = 0;
+        let highScore = localStorage.getItem('dinoHighScore') || 0;
+        highScoreEl.textContent = highScore;
+
+        // Dino
+        const dino = {
+            x: 50,
+            y: 300,
+            width: 40,
+            height: 50,
+            velocityY: 0,
+            jumping: false,
+            color: '#2ecc71'
+        };
+
+        // Obstacles
+        let obstacles = [];
+        let obstacleTimer = 0;
+        const obstacleInterval = 100;
+
+        // Physics
+        const gravity = 0.6;
+        const jumpPower = -12;
+        const groundY = 300;
+        const gameSpeed = 5;
+
+        // Start game
+        function startGame() {
+            gameRunning = true;
+            gameOverEl.style.display = 'none';
+            score = 0;
+            dino.y = groundY;
+            dino.velocityY = 0;
+            dino.jumping = false;
+            obstacles = [];
+            obstacleTimer = 0;
+            gameLoop();
+        }
+
+        // Jump
+        function jump() {
+            if (!dino.jumping && gameRunning) {
+                dino.velocityY = jumpPower;
+                dino.jumping = true;
+            }
+        }
+
+        // Input handlers
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!gameRunning) {
+                    startGame();
+                } else {
+                    jump();
+                }
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            if (!gameRunning) {
+                startGame();
+            } else {
+                jump();
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameRunning) {
+                startGame();
+            } else {
+                jump();
+            }
+        });
+
+        // Game loop
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Update dino
+            dino.velocityY += gravity;
+            dino.y += dino.velocityY;
+
+            if (dino.y >= groundY) {
+                dino.y = groundY;
+                dino.velocityY = 0;
+                dino.jumping = false;
+            }
+
+            // Draw ground
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(0, 350, canvas.width, 50);
+
+            // Draw dino
+            ctx.fillStyle = dino.color;
+            ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
+            // Dino eye
+            ctx.fillStyle = 'white';
+            ctx.fillRect(dino.x + 25, dino.y + 10, 8, 8);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(dino.x + 28, dino.y + 13, 3, 3);
+
+            // Create obstacles
+            obstacleTimer++;
+            if (obstacleTimer > obstacleInterval) {
+                obstacles.push({
+                    x: canvas.width,
+                    y: groundY,
+                    width: 20,
+                    height: 40 + Math.random() * 30
+                });
+                obstacleTimer = 0;
+            }
+
+            // Update and draw obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= gameSpeed;
+
+                // Draw cactus
+                ctx.fillStyle = '#27ae60';
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                ctx.fillRect(obs.x - 5, obs.y + 10, 10, 15);
+                ctx.fillRect(obs.x + 15, obs.y + 15, 10, 15);
+
+                // Remove off-screen obstacles
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreEl.textContent = score;
+                }
+
+                // Collision detection
+                if (
+                    dino.x < obs.x + obs.width &&
+                    dino.x + dino.width > obs.x &&
+                    dino.y < obs.y + obs.height &&
+                    dino.y + dino.height > obs.y
+                ) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            gameOverEl.style.display = 'block';
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('dinoHighScore', highScore);
+                highScoreEl.textContent = highScore;
+            }
+        }
+
+        // Draw initial screen
+        ctx.fillStyle = '#95a5a6';
+        ctx.fillRect(0, 350, canvas.width, 50);
+        ctx.fillStyle = dino.color;
+        ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
+        ctx.fillStyle = 'white';
+        ctx.fillRect(dino.x + 25, dino.y + 10, 8, 8);
+        ctx.fillStyle = 'black';
+        ctx.fillRect(dino.x + 28, dino.y + 13, 3, 3);
+
+        ctx.fillStyle = '#667eea';
+        ctx.font = '30px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Press SPACE or TAP to start!', canvas.width / 2, canvas.height / 2);
+    </script>
+</body>
+</html>
