@@ -10,246 +10,427 @@
             padding: 0;
             box-sizing: border-box;
         }
+
         body {
             display: flex;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 50%, #FFF8DC 100%);
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
         }
-        .game-container {
-            text-align: center;
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+
+        #gameContainer {
+            position: relative;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 70%, #DEB887 70%, #D2B48C 100%);
+            border: 4px solid #333;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
         }
-        h1 {
-            color: #667eea;
-            margin-bottom: 10px;
-        }
-        #gameCanvas {
-            border: 3px solid #667eea;
-            background: #f0f0f0;
+
+        canvas {
             display: block;
-            margin: 20px auto;
-            cursor: pointer;
+            background: transparent;
         }
-        .score {
-            font-size: 24px;
+
+        #score {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            font-size: 28px;
             font-weight: bold;
             color: #333;
-            margin: 10px 0;
+            text-shadow: 2px 2px 4px rgba(255,255,255,0.8);
+            z-index: 10;
         }
-        .controls {
-            color: #666;
-            margin-top: 10px;
-            font-size: 14px;
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px 60px;
+            border-radius: 16px;
+            text-align: center;
+            display: none;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 3px solid #333;
+            z-index: 20;
         }
-        .game-over {
-            color: #e74c3c;
+
+        #gameOver h2 {
+            font-size: 48px;
+            color: #d9534f;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        #gameOver p {
+            font-size: 24px;
+            color: #333;
+            margin: 15px 0;
+        }
+
+        #gameOver button {
+            margin-top: 20px;
+            padding: 15px 40px;
             font-size: 20px;
             font-weight: bold;
-            margin-top: 10px;
+            background: #5cb85c;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        #gameOver button:hover {
+            background: #4cae4c;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 18px;
+            color: #333;
+            background: rgba(255,255,255,0.8);
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.8);
+        }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 100px;
+            opacity: 0.8;
+            animation: float 20s infinite linear;
+        }
+
+        @keyframes float {
+            from { transform: translateX(800px); }
+            to { transform: translateX(-200px); }
         }
     </style>
 </head>
 <body>
-    <div class="game-container">
-        <h1>🦖 Jumping Dino</h1>
-        <div class="score">Score: <span id="score">0</span> | High: <span id="highScore">0</span></div>
+    <div id="gameContainer">
+        <div class="cloud" style="width: 80px; height: 30px; top: 50px; left: 100px; animation-duration: 25s;"></div>
+        <div class="cloud" style="width: 60px; height: 25px; top: 100px; left: 300px; animation-duration: 30s; animation-delay: -5s;"></div>
+        <div class="cloud" style="width: 70px; height: 28px; top: 80px; left: 500px; animation-duration: 35s; animation-delay: -10s;"></div>
+        
+        <div id="score">Score: 0</div>
         <canvas id="gameCanvas" width="800" height="400"></canvas>
-        <div class="controls">Press SPACE or TAP to jump | Avoid the cacti!</div>
-        <div class="game-over" id="gameOver" style="display:none;">Game Over! Press SPACE to restart</div>
+        <div id="instructions">Press SPACE or TAP to jump!</div>
+        
+        <div id="gameOver">
+            <h2>Game Over!</h2>
+            <p id="finalScore">Score: 0</p>
+            <button onclick="restartGame()">Play Again</button>
+        </div>
     </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
-        const scoreEl = document.getElementById('score');
-        const highScoreEl = document.getElementById('highScore');
-        const gameOverEl = document.getElementById('gameOver');
 
         // Game variables
-        let gameRunning = false;
         let score = 0;
-        let highScore = localStorage.getItem('dinoHighScore') || 0;
-        highScoreEl.textContent = highScore;
+        let gameRunning = true;
+        let animationFrame = 0;
 
-        // Dino
+        // Dino object with improved sprite
         const dino = {
             x: 50,
-            y: 300,
-            width: 40,
+            y: 280,
+            width: 50,
             height: 50,
             velocityY: 0,
             jumping: false,
-            color: '#2ecc71'
-        };
+            draw: function() {
+                // More detailed T-Rex sprite
+                ctx.save();
+                
+                // Body
+                ctx.fillStyle = '#4a7c59';
+                ctx.fillRect(this.x, this.y, 30, 35);
+                
+                // Head
+                ctx.fillStyle = '#5a8c69';
+                ctx.fillRect(this.x + 20, this.y - 15, 25, 25);
+                
+                // Eye
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(this.x + 35, this.y - 8, 6, 6);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(this.x + 37, this.y - 6, 3, 3);
+                
+                // Mouth
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x + 45, this.y + 5);
+                ctx.lineTo(this.x + 40, this.y + 5);
+                ctx.stroke();
+                
+                // Arms
+                ctx.fillStyle = '#4a7c59';
+                ctx.fillRect(this.x + 8, this.y + 12, 8, 15);
+                
+                // Tail
+                ctx.fillStyle = '#5a8c69';
+                ctx.fillRect(this.x - 15, this.y + 5, 18, 12);
+                ctx.fillRect(this.x - 10, this.y - 5, 12, 12);
+                
+                // Legs (animated)
+                ctx.fillStyle = '#4a7c59';
+                let legOffset = this.jumping ? 0 : Math.sin(animationFrame * 0.3) * 3;
+                ctx.fillRect(this.x + 5, this.y + 35, 8, 15 + legOffset);
+                ctx.fillRect(this.x + 17, this.y + 35, 8, 15 - legOffset);
+                
+                // Feet
+                ctx.fillStyle = '#3a6c49';
+                ctx.fillRect(this.x + 3, this.y + 48, 10, 4);
+                ctx.fillRect(this.x + 15, this.y + 48, 10, 4);
+                
+                // Spikes on back
+                ctx.fillStyle = '#6a9c79';
+                for(let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + 5 + i * 8, this.y + 2);
+                    ctx.lineTo(this.x + 8 + i * 8, this.y - 3);
+                    ctx.lineTo(this.x + 11 + i * 8, this.y + 2);
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            },
+            jump: function() {
+                if (!this.jumping) {
+                    this.velocityY = -12;
+                    this.jumping = true;
+                }
+            },
+            update: function() {
+                this.velocityY += 0.6;
+                this.y += this.velocityY;
 
-        // Obstacles
-        let obstacles = [];
-        let obstacleTimer = 0;
-        const obstacleInterval = 100;
-
-        // Physics
-        const gravity = 0.6;
-        const jumpPower = -12;
-        const groundY = 300;
-        const gameSpeed = 5;
-
-        // Start game
-        function startGame() {
-            gameRunning = true;
-            gameOverEl.style.display = 'none';
-            score = 0;
-            dino.y = groundY;
-            dino.velocityY = 0;
-            dino.jumping = false;
-            obstacles = [];
-            obstacleTimer = 0;
-            gameLoop();
-        }
-
-        // Jump
-        function jump() {
-            if (!dino.jumping && gameRunning) {
-                dino.velocityY = jumpPower;
-                dino.jumping = true;
-            }
-        }
-
-        // Input handlers
-        document.addEventListener('keydown', (e) => {
-            if (e.code === 'Space') {
-                e.preventDefault();
-                if (!gameRunning) {
-                    startGame();
-                } else {
-                    jump();
+                if (this.y >= 280) {
+                    this.y = 280;
+                    this.velocityY = 0;
+                    this.jumping = false;
                 }
             }
-        });
+        };
 
-        canvas.addEventListener('click', () => {
-            if (!gameRunning) {
-                startGame();
-            } else {
-                jump();
-            }
-        });
+        // Obstacles (improved cacti/trees)
+        let obstacles = [];
+        let obstacleTimer = 0;
 
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            if (!gameRunning) {
-                startGame();
-            } else {
-                jump();
+        function createObstacle() {
+            const types = ['cactus', 'tree', 'rock'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            obstacles.push({
+                x: canvas.width,
+                y: 290,
+                width: 40,
+                height: type === 'tree' ? 60 : 40,
+                type: type,
+                draw: function() {
+                    ctx.save();
+                    
+                    if (this.type === 'cactus') {
+                        // Detailed cactus
+                        ctx.fillStyle = '#2d5016';
+                        ctx.fillRect(this.x + 15, this.y, 10, 40);
+                        
+                        // Arms
+                        ctx.fillRect(this.x + 5, this.y + 10, 12, 15);
+                        ctx.fillRect(this.x + 23, this.y + 15, 12, 12);
+                        
+                        // Spines
+                        ctx.strokeStyle = '#1a3009';
+                        ctx.lineWidth = 1;
+                        for(let i = 0; i < 8; i++) {
+                            let sx = this.x + 15 + Math.random() * 10;
+                            let sy = this.y + 5 + i * 4;
+                            ctx.beginPath();
+                            ctx.moveTo(sx, sy);
+                            ctx.lineTo(sx - 3, sy - 2);
+                            ctx.stroke();
+                            ctx.beginPath();
+                            ctx.moveTo(sx, sy);
+                            ctx.lineTo(sx + 3, sy - 2);
+                            ctx.stroke();
+                        }
+                    } else if (this.type === 'tree') {
+                        // Tree trunk
+                        ctx.fillStyle = '#654321';
+                        ctx.fillRect(this.x + 14, this.y + 20, 12, 40);
+                        
+                        // Foliage (3 circles)
+                        ctx.fillStyle = '#228B22';
+                        ctx.beginPath();
+                        ctx.arc(this.x + 20, this.y + 25, 18, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        ctx.beginPath();
+                        ctx.arc(this.x + 10, this.y + 18, 14, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        ctx.beginPath();
+                        ctx.arc(this.x + 30, this.y + 18, 14, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        ctx.beginPath();
+                        ctx.arc(this.x + 20, this.y + 8, 16, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        // Rock
+                        ctx.fillStyle = '#696969';
+                        ctx.beginPath();
+                        ctx.moveTo(this.x + 5, this.y + 35);
+                        ctx.lineTo(this.x + 20, this.y + 5);
+                        ctx.lineTo(this.x + 35, this.y + 35);
+                        ctx.closePath();
+                        ctx.fill();
+                        
+                        // Highlights
+                        ctx.fillStyle = '#808080';
+                        ctx.beginPath();
+                        ctx.moveTo(this.x + 10, this.y + 25);
+                        ctx.lineTo(this.x + 20, this.y + 10);
+                        ctx.lineTo(this.x + 18, this.y + 25);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    
+                    ctx.restore();
+                }
+            });
+        }
+
+        // Ground
+        function drawGround() {
+            // Grass patches
+            ctx.fillStyle = '#8FBC8F';
+            for(let i = 0; i < 20; i++) {
+                let x = (i * 50 + animationFrame * 3) % canvas.width;
+                ctx.fillRect(x, 330, 30, 4);
             }
-        });
+            
+            // Ground line
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, 332);
+            ctx.lineTo(canvas.width, 332);
+            ctx.stroke();
+        }
+
+        // Collision detection
+        function checkCollision() {
+            for (let obs of obstacles) {
+                if (dino.x < obs.x + obs.width - 10 &&
+                    dino.x + dino.width - 10 > obs.x &&
+                    dino.y < obs.y + obs.height &&
+                    dino.y + dino.height > obs.y) {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         // Game loop
         function gameLoop() {
             if (!gameRunning) return;
 
-            // Clear canvas
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Update dino
-            dino.velocityY += gravity;
-            dino.y += dino.velocityY;
-
-            if (dino.y >= groundY) {
-                dino.y = groundY;
-                dino.velocityY = 0;
-                dino.jumping = false;
-            }
-
             // Draw ground
-            ctx.fillStyle = '#95a5a6';
-            ctx.fillRect(0, 350, canvas.width, 50);
+            drawGround();
 
-            // Draw dino
-            ctx.fillStyle = dino.color;
-            ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
-            // Dino eye
-            ctx.fillStyle = 'white';
-            ctx.fillRect(dino.x + 25, dino.y + 10, 8, 8);
-            ctx.fillStyle = 'black';
-            ctx.fillRect(dino.x + 28, dino.y + 13, 3, 3);
+            // Update and draw dino
+            dino.update();
+            dino.draw();
 
-            // Create obstacles
+            // Update and draw obstacles
             obstacleTimer++;
-            if (obstacleTimer > obstacleInterval) {
-                obstacles.push({
-                    x: canvas.width,
-                    y: groundY,
-                    width: 20,
-                    height: 40 + Math.random() * 30
-                });
+            if (obstacleTimer > 100) {
+                createObstacle();
                 obstacleTimer = 0;
             }
 
-            // Update and draw obstacles
             for (let i = obstacles.length - 1; i >= 0; i--) {
-                const obs = obstacles[i];
-                obs.x -= gameSpeed;
+                obstacles[i].x -= 5;
+                obstacles[i].draw();
 
-                // Draw cactus
-                ctx.fillStyle = '#27ae60';
-                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-                ctx.fillRect(obs.x - 5, obs.y + 10, 10, 15);
-                ctx.fillRect(obs.x + 15, obs.y + 15, 10, 15);
-
-                // Remove off-screen obstacles
-                if (obs.x + obs.width < 0) {
+                if (obstacles[i].x + obstacles[i].width < 0) {
                     obstacles.splice(i, 1);
-                    score++;
-                    scoreEl.textContent = score;
-                }
-
-                // Collision detection
-                if (
-                    dino.x < obs.x + obs.width &&
-                    dino.x + dino.width > obs.x &&
-                    dino.y < obs.y + obs.height &&
-                    dino.y + dino.height > obs.y
-                ) {
-                    gameOver();
-                    return;
+                    score += 10;
+                    document.getElementById('score').textContent = 'Score: ' + score;
                 }
             }
 
+            // Check collision
+            if (checkCollision()) {
+                gameOver();
+            }
+
+            animationFrame++;
             requestAnimationFrame(gameLoop);
         }
 
-        // Game over
         function gameOver() {
             gameRunning = false;
-            gameOverEl.style.display = 'block';
-            
-            if (score > highScore) {
-                highScore = score;
-                localStorage.setItem('dinoHighScore', highScore);
-                highScoreEl.textContent = highScore;
-            }
+            document.getElementById('finalScore').textContent = 'Score: ' + score;
+            document.getElementById('gameOver').style.display = 'block';
         }
 
-        // Draw initial screen
-        ctx.fillStyle = '#95a5a6';
-        ctx.fillRect(0, 350, canvas.width, 50);
-        ctx.fillStyle = dino.color;
-        ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
-        ctx.fillStyle = 'white';
-        ctx.fillRect(dino.x + 25, dino.y + 10, 8, 8);
-        ctx.fillStyle = 'black';
-        ctx.fillRect(dino.x + 28, dino.y + 13, 3, 3);
+        function restartGame() {
+            score = 0;
+            obstacles = [];
+            obstacleTimer = 0;
+            dino.y = 280;
+            dino.velocityY = 0;
+            dino.jumping = false;
+            gameRunning = true;
+            document.getElementById('score').textContent = 'Score: 0';
+            document.getElementById('gameOver').style.display = 'none';
+            gameLoop();
+        }
 
-        ctx.fillStyle = '#667eea';
-        ctx.font = '30px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText('Press SPACE or TAP to start!', canvas.width / 2, canvas.height / 2);
+        // Controls
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && gameRunning) {
+                e.preventDefault();
+                dino.jump();
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            if (gameRunning) {
+                dino.jump();
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (gameRunning) {
+                dino.jump();
+            }
+        });
+
+        // Start game
+        gameLoop();
     </script>
 </body>
 </html>
